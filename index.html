@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Pengawasan Kebun Sei Silau (1KSL)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg-main: #eef2f6;
+      --bg-card: #ffffff;
+      --text-primary: #0f172a;
+      --text-secondary: #64748b;
+      --indigo: #4f46e5;
+      --cyan: #0891b2;
+      --emerald: #059669;
+      --amber: #d97706;
+      --rose: #e11d48;
+      --border: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+    body { background: var(--bg-main); color: var(--text-primary); display: flex; min-height: 100vh; }
+
+    .layout { display: flex; width: 100%; }
+    .main-area { flex: 1; padding: 24px 28px; overflow-y: auto; }
+
+    /* Slicer Sidebar di Samping Kanan */
+    .slicer-right {
+      width: 320px;
+      background: var(--bg-card);
+      border-left: 1px solid var(--border);
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      box-shadow: -6px 0 24px rgba(15, 23, 42, 0.04);
+    }
+
+    .topbar h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #4f46e5, #0891b2, #059669);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .topbar p { color: var(--text-secondary); font-size: 0.88rem; margin-top: 4px; }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin: 20px 0;
+    }
+    .kpi-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.03);
+    }
+    .kpi-box::before { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 4px; }
+    .kpi-box:nth-child(1)::before { background: linear-gradient(90deg, #059669, #34d399); }
+    .kpi-box:nth-child(2)::before { background: linear-gradient(90deg, #4f46e5, #818cf8); }
+    .kpi-box:nth-child(3)::before { background: linear-gradient(90deg, #0891b2, #22d3ee); }
+    .kpi-box:nth-child(4)::before { background: linear-gradient(90deg, #d97706, #fbbf24); }
+
+    .kpi-label { font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; }
+    .kpi-num { font-size: 1.45rem; font-weight: 700; margin-top: 6px; }
+    .kpi-sub { font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px; }
+
+    .charts-2col {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.03);
+    }
+    .card h3 { font-size: 0.98rem; font-weight: 700; margin-bottom: 12px; }
+
+    /* Tabel Pengawasan Anggaran */
+    .table-wrap { overflow-x: auto; max-height: 300px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th { background: #f8fafc; color: var(--text-secondary); font-weight: 700; text-align: left; padding: 10px; border-bottom: 1px solid var(--border); position: sticky; top: 0; }
+    td { padding: 9px 10px; border-bottom: 1px solid #f1f5f9; }
+    .badge { padding: 3px 8px; border-radius: 99px; font-size: 0.72rem; font-weight: 700; display: inline-block; }
+    .b-over { background: #ffe4e6; color: #be123c; }
+    .b-proc { background: #e0f2fe; color: #0369a1; }
+    .b-none { background: #f1f5f9; color: #475569; }
+    .b-aman { background: #dcfce7; color: #15803d; }
+
+    /* Kontrol Slicer */
+    .slicer-title { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .slicer-title h2 { font-size: 1.05rem; font-weight: 700; }
+    .slicer-item { display: flex; flex-direction: column; gap: 7px; }
+    .slicer-item label { font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); }
+    select, input[type="range"] {
+      width: 100%; padding: 9px 11px; border-radius: 9px;
+      border: 1px solid var(--border); background: #f8fafc; font-size: 0.85rem; color: var(--text-primary);
+    }
+    .pill-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pill {
+      padding: 6px 11px; border-radius: 99px; border: 1px solid var(--border);
+      background: #f8fafc; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    }
+    .pill.active { background: var(--indigo); color: #fff; border-color: var(--indigo); }
+
+    .reset-btn {
+      margin-top: auto; padding: 11px; border: none; border-radius: 10px;
+      background: linear-gradient(135deg, #4f46e5, #0891b2);
+      color: #fff; font-weight: 700; cursor: pointer;
+    }
+
+    @media (max-width: 1024px) {
+      .layout { flex-direction: column-reverse; }
+      .slicer-right { width: 100%; height: auto; position: static; border-left: none; border-bottom: 1px solid var(--border); }
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .charts-2col { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <main class="main-area">
+    <div class="topbar">
+      <h1>Dashboard Pengawasan Kebun Sei Silau (1KSL)</h1>
+      <p>Data Tren Bulanan 2026, Realisasi Cash Cost, Laba Rugi, dan Pengawasan Anggaran Barang & Jasa.</p>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi-box">
+        <div class="kpi-label">Total Produksi</div>
+        <div class="kpi-num" id="kpiProd">0 Ton</div>
+        <div class="kpi-sub" id="kpiProdSub">Periode terpilih</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">Total Cash Cost</div>
+        <div class="kpi-num" id="kpiCost">Rp 0 Jt</div>
+        <div class="kpi-sub">Akumulasi bulan aktif</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">Total Laba / Rugi</div>
+        <div class="kpi-num" id="kpiLR">Rp 0 Jt</div>
+        <div class="kpi-sub">Sawit & Karet (Juta Rp)</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-label">Total Permintaan Anggaran</div>
+        <div class="kpi-num" id="kpiReq">Rp 0 Jt</div>
+        <div class="kpi-sub" id="kpiReqCount">0 pengajuan</div>
+      </div>
+    </div>
+
+    <div class="charts-2col">
+      <div class="card">
+        <h3>Tren Produksi (Ton) & Cash Cost (Juta Rp) per Bulan</h3>
+        <canvas id="trenChart" height="145"></canvas>
+      </div>
+      <div class="card">
+        <h3>Tren Laba Rugi Bulanan (Juta Rp)</h3>
+        <canvas id="lrChart" height="145"></canvas>
+      </div>
+    </div>
+
+    <div class="charts-2col">
+      <div class="card">
+        <h3>Pengawasan Anggaran Barang & Jasa (Rp)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Cost Element</th>
+                <th>Uraian Pekerjaan</th>
+                <th>Anggaran 2026</th>
+                <th>Realisasi Sd.</th>
+                <th>Sisa Anggaran</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="budgetBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Daftar Permintaan Pemakaian Anggaran</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>No. Permintaan</th>
+                <th>Kategori</th>
+                <th>Objek Pekerjaan</th>
+                <th>PIC</th>
+                <th>Nilai (Rp)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="reqBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- PANEL SLICER DI SAMPING KANAN -->
+  <aside class="slicer-right">
+    <div class="slicer-title">
+      <h2>Slicer & Filter</h2>
+      <span style="font-size:0.75rem; font-weight:700; color:#059669;">1KSL • 2026</span>
+    </div>
+
+    <div class="slicer-item">
+      <label>Komoditas / Kategori</label>
+      <div class="pill-group" id="komoditasPills">
+        <button class="pill active" data-val="ALL">Semua</button>
+        <button class="pill" data-val="Sawit">Kelapa Sawit</button>
+        <button class="pill" data-val="Karet">Karet</button>
+        <button class="pill" data-val="PPK">PPK</button>
+      </div>
+    </div>
+
+    <div class="slicer-item">
+      <label for="bulanSampai">Rentang Bulan (Jan s/d Bulan Terpilih)</label>
+      <select id="bulanSampai">
+        <option value="9" selected>Jan - Okt (Data Aktif)</option>
+        <option value="0">Januari</option>
+        <option value="1">Jan - Februari</option>
+        <option value="2">Jan - Maret</option>
+        <option value="3">Jan - April</option>
+        <option value="4">Jan - Mei</option>
+        <option value="5">Jan - Juni</option>
+        <option value="6">Jan - Juli</option>
+        <option value="7">Jan - Agustus</option>
+        <option value="8">Jan - September</option>
+      </select>
+    </div>
+
+    <div class="slicer-item">
+      <label for="statusAnggaran">Status Pengawasan Anggaran</label>
+      <select id="statusAnggaran">
+        <option value="ALL">Semua Status</option>
+        <option value="Over Budget">Over Budget</option>
+        <option value="Process">Process</option>
+        <option value="No Request">No Request</option>
+      </select>
+    </div>
+
+    <div class="slicer-item">
+      <label for="picFilter">PIC Permintaan</label>
+      <select id="picFilter">
+        <option value="ALL">Semua PIC</option>
+        <option value="Teknik">Teknik</option>
+        <option value="ATU">ATU</option>
+      </select>
+    </div>
+
+    <button class="reset-btn" id="resetSlicer">Reset Slicer</button>
+  </aside>
+</div>
+
+<script>
+  // Data dari sheet Tren (Bulan Jan - Okt 2026)
+  const trenRows = [
+    { bulan: 'Jan', prodSawit: 2829.66, prodKaret: 152.089, prodPPK: 221.424, costSawit: 3604.64, costKaret: 3331.81, costPPK: 575.26, lrSawit: 4708.27, lrKaret: 627.79 },
+    { bulan: 'Feb', prodSawit: 2756.10, prodKaret: 114.005, prodPPK: 141.513, costSawit: 3927.51, costKaret: 3773.26, costPPK: 543.72, lrSawit: 3975.32, lrKaret: 74.41 },
+    { bulan: 'Mar', prodSawit: 2799.33, prodKaret: 58.507,  prodPPK: 43.924,  costSawit: 4378.73, costKaret: 3671.71, costPPK: 398.27, lrSawit: 4010.07, lrKaret: -1042.97 },
+    { bulan: 'Apr', prodSawit: 3311.44, prodKaret: 65.394,  prodPPK: 47.432,  costSawit: 6701.84, costKaret: 2748.27, costPPK: 307.98, lrSawit: 4564.06, lrKaret: -1559.26 },
+    { bulan: 'Mei', prodSawit: 3437.77, prodKaret: 81.163,  prodPPK: 60.851,  costSawit: 5308.57, costKaret: 2820.82, costPPK: 314.94, lrSawit: 6194.54, lrKaret: -1109.54 },
+    { bulan: 'Jun', prodSawit: 3929.90, prodKaret: 111.084, prodPPK: 81.039,  costSawit: 5789.46, costKaret: 3469.33, costPPK: 363.82, lrSawit: 7699.42, lrKaret: -593.55 },
+    { bulan: 'Jul', prodSawit: 4236.60, prodKaret: 118.977, prodPPK: 88.247,  costSawit: 4550.11, costKaret: 2793.92, costPPK: 343.26, lrSawit: 5452.37, lrKaret: 297.33 },
+    { bulan: 'Ags', prodSawit: 4379.98, prodKaret: 119.827, prodPPK: 177.161, costSawit: 4675.92, costKaret: 3553.42, costPPK: 550.60, lrSawit: 13702.55, lrKaret: 1092.35 },
+    { bulan: 'Sep', prodSawit: 4430.56, prodKaret: 111.487, prodPPK: 149.777, costSawit: 7343.28, costKaret: 4062.79, costPPK: 898.89, lrSawit: 14113.87, lrKaret: 1211.10 },
+    { bulan: 'Okt', prodSawit: 4711.89, prodKaret: 96.737,  prodPPK: 119.168, costSawit: 4649.07, costKaret: 2775.29, costPPK: 382.33, lrSawit: 11559.24, lrKaret: -263.70 }
+  ];
+
+  // Sampel data utama dari sheet Pengawasan
+  const budgetRows = [
+    { ce: '90021013KR', uraian: 'kr.Pemel. Tan. Menghasilkan', komoditas: 'Karet', anggaran: 1871897000, realisasi: 485486162, sisa: 1386410838, status: 'Process' },
+    { ce: '90021012KR', uraian: 'kr.Panen', komoditas: 'Karet', anggaran: 4584322000, realisasi: 4759455314, sisa: -175133314, status: 'Over Budget' },
+    { ce: '90021014KR', uraian: 'kr.Pengangkutan ke Pabrik', komoditas: 'Karet', anggaran: 1286603000, realisasi: 1008153000, sisa: 278450000, status: 'Process' },
+    { ce: '90021013KS', uraian: 'ks.Pemel. Tan. Menghasilkan', komoditas: 'Sawit', anggaran: 8984705000, realisasi: 2607064433, sisa: 6377640567, status: 'Process' },
+    { ce: '90021011KS', uraian: 'ks.Pemupukan', komoditas: 'Sawit', anggaran: 30326451000, realisasi: 27692188146, sisa: 2634262854, status: 'Process' },
+    { ce: '90021012KS', uraian: 'ks.Panen', komoditas: 'Sawit', anggaran: 22709348000, realisasi: 12661273700, sisa: 10048074300, status: 'Process' },
+    { ce: '90021010KR', uraian: 'kr.Gaji dan Tunj. Kary. Pimpinan', komoditas: 'Karet', anggaran: 0, realisasi: 0, sisa: 0, status: 'No Request' }
+  ];
+
+  // Sampel data utama dari sheet Data_Permintaan
+  const reqRows = [
+    { no: 'PPAB/35/2026', kat: 'TM Kelapa Sawit', komoditas: 'Sawit', objek: 'Rehabilitasi Jalan TM Kelapa Sawit dengan Batu Pitrun', pic: 'Teknik', nilai: 947569202, status: 'Aman' },
+    { no: 'PPAB/66/2026', kat: 'TM Kelapa Sawit', komoditas: 'Sawit', objek: 'Sewa Alat Spreader Untuk Menabur Pupuk di TM K.Sawit', pic: 'Teknik', nilai: 141599214, status: 'Aman' },
+    { no: 'PPAB/76/2026', kat: 'TM Kelapa Sawit', komoditas: 'Sawit', objek: 'Sewa Alat Berat Excavator Pembuatan Parit TM Sawit', pic: 'Teknik', nilai: 120238830, status: 'Aman' },
+    { no: 'P4T/01/2026', kat: 'Admi. Umum', komoditas: 'ALL', objek: 'Kalibrasi/Terra Ulang Timbangan, Flow Meter Minyak & Air', pic: 'Teknik', nilai: 21905850, status: 'Aman' },
+    { no: 'P4T/02/2026', kat: 'Pabrik Karet', komoditas: 'Karet', objek: 'Penggantian Spare Part Mesin Listrik Deutz 100 KVA', pic: 'Teknik', nilai: 33519170, status: 'Aman' },
+    { no: 'DPBB/26/2026', kat: 'Overhead', komoditas: 'ALL', objek: 'Kebutuhan Penerangan Jalan dan Gudang Material 1KSL', pic: 'ATU', nilai: 3878806, status: 'Aman' },
+    { no: 'DPBB/25/2026', kat: 'Overhead', komoditas: 'ALL', objek: 'Kebutuhan Pembuatan Palang Portal Areal Afdeling V', pic: 'ATU', nilai: 23371161, status: 'Aman' }
+  ];
+
+  let selectedKomoditas = 'ALL';
+  let trenChartObj = null;
+  let lrChartObj = null;
+
+  const fmtRp = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+  const fmtJt = n => 'Rp ' + n.toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' Jt';
+
+  function getProd(r) {
+    if (selectedKomoditas === 'Sawit') return r.prodSawit;
+    if (selectedKomoditas === 'Karet') return r.prodKaret;
+    if (selectedKomoditas === 'PPK') return r.prodPPK;
+    return r.prodSawit + r.prodKaret + r.prodPPK;
+  }
+
+  function getCost(r) {
+    if (selectedKomoditas === 'Sawit') return r.costSawit;
+    if (selectedKomoditas === 'Karet') return r.costKaret;
+    if (selectedKomoditas === 'PPK') return r.costPPK;
+    return r.costSawit + r.costKaret + r.costPPK;
+  }
+
+  function getLR(r) {
+    if (selectedKomoditas === 'Sawit') return r.lrSawit;
+    if (selectedKomoditas === 'Karet') return r.lrKaret;
+    if (selectedKomoditas === 'PPK') return 0;
+    return r.lrSawit + r.lrKaret;
+  }
+
+  function refresh() {
+    const idxMax = Number(document.getElementById('bulanSampai').value);
+    const stAng = document.getElementById('statusAnggaran').value;
+    const pic = document.getElementById('picFilter').value;
+
+    const sliceTren = trenRows.slice(0, idxMax + 1);
+    const labels = sliceTren.map(r => r.bulan);
+    const prodArr = sliceTren.map(getProd);
+    const costArr = sliceTren.map(getCost);
+    const lrArr = sliceTren.map(getLR);
+
+    const totProd = prodArr.reduce((a, b) => a + b, 0);
+    const totCost = costArr.reduce((a, b) => a + b, 0);
+    const totLR = lrArr.reduce((a, b) => a + b, 0);
+
+    const filteredReq = reqRows.filter(x => {
+      const mKom = selectedKomoditas === 'ALL' || x.komoditas === 'ALL' || x.komoditas === selectedKomoditas;
+      const mPic = pic === 'ALL' || x.pic === pic;
+      return mKom && mPic;
+    });
+    const totReq = filteredReq.reduce((a, b) => a + b.nilai, 0);
+
+    document.getElementById('kpiProd').textContent = totProd.toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' Ton';
+    document.getElementById('kpiProdSub').textContent = 'Jan s/d ' + labels[labels.length - 1] + ' 2026';
+    document.getElementById('kpiCost').textContent = fmtJt(totCost);
+    document.getElementById('kpiLR').textContent = fmtJt(totLR);
+    document.getElementById('kpiReq').textContent = fmtJt(totReq / 1e6);
+    document.getElementById('kpiReqCount').textContent = filteredReq.length + ' item tampil';
+
+    // Grafik Tren Produksi & Cash Cost
+    if (trenChartObj) trenChartObj.destroy();
+    trenChartObj = new Chart(document.getElementById('trenChart').getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Produksi (Ton)', data: prodArr, backgroundColor: '#10b981', borderRadius: 6, yAxisID: 'y' },
+          { label: 'Cash Cost (Juta Rp)', data: costArr, type: 'line', borderColor: '#4f46e5', backgroundColor: '#4f46e5', tension: 0.3, yAxisID: 'y1' }
+        ]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          y: { beginAtZero: true, position: 'left', title: { display: true, text: 'Ton' } },
+          y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Juta Rp' } }
+        }
+      }
+    });
+
+    // Grafik Laba Rugi
+    if (lrChartObj) lrChartObj.destroy();
+    lrChartObj = new Chart(document.getElementById('lrChart').getContext('2d'), {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Laba / Rugi (Juta Rp)',
+          data: lrArr,
+          borderColor: '#0891b2',
+          backgroundColor: 'rgba(8, 145, 178, 0.15)',
+          fill: true,
+          tension: 0.3
+        }]
+      },
+      options: { responsive: true }
+    });
+
+    // Tabel Anggaran
+    const filteredBudget = budgetRows.filter(b => {
+      const mKom = selectedKomoditas === 'ALL' || b.komoditas === selectedKomoditas;
+      const mSt = stAng === 'ALL' || b.status === stAng;
+      return mKom && mSt;
+    });
+
+    document.getElementById('budgetBody').innerHTML = filteredBudget.map(b => {
+      const cls = b.status === 'Over Budget' ? 'b-over' : (b.status === 'Process' ? 'b-proc' : 'b-none');
+      return `<tr>
+        <td><b>${b.ce}</b></td>
+        <td>${b.uraian}</td>
+        <td>${fmtRp(b.anggaran)}</td>
+        <td>${fmtRp(b.realisasi)}</td>
+        <td>${fmtRp(b.sisa)}</td>
+        <td><span class="badge ${cls}">${b.status}</span></td>
+      </tr>`;
+    }).join('');
+
+    // Tabel Permintaan
+    document.getElementById('reqBody').innerHTML = filteredReq.map(r => `<tr>
+      <td><b>${r.no}</b></td>
+      <td>${r.kat}</td>
+      <td>${r.objek}</td>
+      <td>${r.pic}</td>
+      <td>${fmtRp(r.nilai)}</td>
+      <td><span class="badge b-aman">${r.status}</span></td>
+    </tr>`).join('');
+  }
+
+  document.querySelectorAll('#komoditasPills .pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#komoditasPills .pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedKomoditas = btn.dataset.val;
+      refresh();
+    });
+  });
+
+  document.getElementById('bulanSampai').addEventListener('change', refresh);
+  document.getElementById('statusAnggaran').addEventListener('change', refresh);
+  document.getElementById('picFilter').addEventListener('change', refresh);
+
+  document.getElementById('resetSlicer').addEventListener('click', () => {
+    selectedKomoditas = 'ALL';
+    document.querySelectorAll('#komoditasPills .pill').forEach(b => b.classList.remove('active'));
+    document.querySelector('#komoditasPills .pill[data-val="ALL"]').classList.add('active');
+    document.getElementById('bulanSampai').value = '9';
+    document.getElementById('statusAnggaran').value = 'ALL';
+    document.getElementById('picFilter').value = 'ALL';
+    refresh();
+  });
+
+  refresh();
+</script>
+</body>
+</html>
